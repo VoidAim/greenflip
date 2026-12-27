@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "greenflip"
+version = "0.1.0"
+description = "Cross-run old and new tests against both sides of a Git change"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [{name = "iYuMei"}]
+dependencies = []
+
+[project.scripts]
+greenflip = "greenflip.cli:main"
+
+[project.urls]
+Repository = "https://github.com/iYuMei/greenflip"
+Demo = "https://iyumei.github.io/greenflip/"
+
+[tool.setuptools]
+packages = ["greenflip"]
+
+[tool.setuptools.package-data]
+greenflip = ["report.html"]

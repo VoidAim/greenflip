@@ -1,0 +1,835 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+  />
+  <title>Greenflip · Test replay</title>
+  <link rel="icon" href="data:," />
+  <style>
+    :root {
+      --paper: #f7f7f0;
+      --ink: #172f2b;
+      --muted: #526660;
+      --line: #cad3ca;
+      --active: #e1ece4;
+      --pass: #9de5b3;
+      --fail: #ff9c83;
+      --skip: #ffda81;
+      --missing: #e7e9e4;
+      --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font:
+        15px/1.5 system-ui,
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+      scrollbar-color: var(--muted) var(--paper);
+    }
+    ::selection {
+      background: #fcd272;
+      color: #132d25;
+    }
+    header,
+    main,
+    footer {
+      margin: auto;
+      width: min(1160px, 92%);
+    }
+    button,
+    input,
+    select {
+      font: inherit;
+      color: inherit;
+      accent-color: var(--ink);
+      caret-color: var(--ink);
+    }
+    button,
+    select,
+    a {
+      cursor: pointer;
+    }
+    a {
+      color: inherit;
+      text-underline-offset: 4px;
+    }
+    button {
+      border: 0;
+      background: none;
+      padding: 0;
+    }
+    button:hover,
+    a:hover {
+      text-decoration: underline;
+    }
+    :focus-visible {
+      outline: 3px solid #2562a0;
+      outline-offset: 3px;
+    }
+    header,
+    .brand,
+    nav,
+    .line,
+    .cell,
+    .pick,
+    footer {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    header,
+    footer,
+    .line {
+      justify-content: space-between;
+    }
+    header {
+      height: 80px;
+      border-bottom: 1px solid var(--ink);
+    }
+    .brand {
+      font-size: 24px;
+      font-weight: 750;
+      letter-spacing: -0.035em;
+      gap: 10px;
+    }
+    .brand svg {
+      width: 31px;
+      height: 31px;
+    }
+    nav {
+      font-size: 14px;
+      font-weight: 550;
+      gap: 22px;
+    }
+    nav a {
+      text-decoration: none;
+    }
+    #source {
+      background: var(--ink);
+      color: white;
+      border-radius: 7px;
+      padding: 9px 15px;
+    }
+    #source:hover {
+      background: #254e45;
+    }
+    #lead {
+      padding: 36px 0 34px;
+    }
+    h1 {
+      font:
+        normal clamp(36px, 4.65vw, 67px) / 1.11 Georgia,
+        serif;
+      letter-spacing: -0.04em;
+      margin: 0;
+      text-wrap: balance;
+    }
+    :lang(zh) h1 {
+      font:
+        600 clamp(29px, 3.7vw, 50px) / 1.35 system-ui,
+        sans-serif;
+      letter-spacing: 0;
+    }
+    p {
+      margin: 8px 0 0;
+      max-width: 72ch;
+    }
+    #lead p {
+      font-size: 17px;
+      color: var(--muted);
+    }
+    #workspace {
+      display: grid;
+      grid-template-columns: 1.12fr 1fr;
+      gap: 5%;
+    }
+    section {
+      min-width: 0;
+      border-top: 2px solid var(--ink);
+      padding-top: 16px;
+    }
+    h2 {
+      font-size: 19px;
+      margin: 0;
+      letter-spacing: -0.02em;
+    }
+    h3 {
+      font-size: 16px;
+      margin: 0;
+    }
+    .sub {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    #overview {
+      font-size: 14px;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    #matrix {
+      display: grid;
+      grid-template-columns: minmax(55px, auto) 1fr 1fr;
+      gap: 8px;
+      align-items: stretch;
+      margin-top: 19px;
+    }
+    .axis {
+      display: grid;
+      place-items: center;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .row {
+      justify-items: start;
+      padding-right: 10px;
+    }
+    .cell {
+      min-height: 120px;
+      justify-content: center;
+      flex-direction: column;
+      gap: 5px;
+      border-radius: 12px;
+      background: var(--tone);
+    }
+    .sign {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 24px;
+      font-weight: 700;
+      letter-spacing: -0.035em;
+    }
+    .sign svg {
+      width: 28px;
+      height: 28px;
+    }
+    .cell small {
+      font-size: 13px;
+      line-height: 1.3;
+      text-align: center;
+      padding: 0 6px;
+    }
+    .pass {
+      --tone: var(--pass);
+    }
+    .fail,
+    .error {
+      --tone: var(--fail);
+    }
+    .skip,
+    .unstable {
+      --tone: var(--skip);
+    }
+    .missing {
+      --tone: var(--missing);
+    }
+    #explanation {
+      margin: 22px 0;
+      overflow-wrap: anywhere;
+    }
+    #explanation p {
+      font-size: 15px;
+      color: #334c46;
+      max-width: 60ch;
+    }
+    code {
+      font: 13px/1.55 var(--mono);
+      overflow-wrap: anywhere;
+    }
+    #testname {
+      margin: 5px 0 0;
+      display: block;
+      color: var(--muted);
+    }
+    #controls {
+      display: flex;
+      gap: 9px;
+      margin: 15px 0;
+    }
+    input,
+    select {
+      padding: 9px 12px;
+      background: #fffefa;
+      border: 1px solid #aab7ad;
+      border-radius: 7px;
+      font-size: 14px;
+      min-width: 0;
+    }
+    input {
+      flex: 1;
+    }
+    input::placeholder {
+      color: var(--muted);
+    }
+    select {
+      max-width: 55%;
+    }
+    #list {
+      max-height: 412px;
+      overflow: auto;
+      padding: 3px;
+      margin: -3px;
+      scrollbar-color: #84998e transparent;
+    }
+    .pick {
+      width: 100%;
+      padding: 12px 12px;
+      text-align: left;
+      border-top: 1px solid var(--line);
+      gap: 16px;
+    }
+    .pick:hover {
+      background: #edf0e9;
+      text-decoration: none;
+    }
+    .pick[aria-pressed="true"] {
+      background: var(--ink);
+      color: white;
+      border-radius: 8px;
+      border-color: transparent;
+    }
+    .pick[aria-pressed="true"] .sub {
+      color: #cfdfd5;
+    }
+    .pick code {
+      display: block;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .pick div:last-child {
+      min-width: 0;
+    }
+    .mini {
+      display: grid;
+      grid-template-columns: repeat(2, 16px);
+      gap: 2px;
+      flex: none;
+    }
+    .mini span {
+      height: 16px;
+      display: grid;
+      place-items: center;
+      border-radius: 3px;
+      background: var(--tone);
+      color: var(--ink);
+    }
+    .mini svg {
+      height: 12px;
+      width: 12px;
+    }
+    details {
+      border-block: 1px solid var(--line);
+      margin: 26px 0 0;
+      padding: 15px 0;
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+    summary {
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #files {
+      white-space: pre-wrap;
+      display: block;
+      margin-top: 1em;
+    }
+    footer {
+      padding: 18px 0 30px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    @media (max-width: 850px) {
+      #workspace {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+      header,
+      main,
+      footer {
+        max-width: 635px;
+      }
+      #lead {
+        padding: 25px 0;
+      }
+      #lead p {
+        font-size: 15px;
+      }
+      .cell {
+        min-height: 93px;
+      }
+      #matrix {
+        gap: 5px;
+        margin-top: 12px;
+      }
+      .axis {
+        font-size: 13px;
+      }
+      .row {
+        padding: 0;
+      }
+      .sign {
+        font-size: 19px;
+        gap: 4px;
+      }
+      .sign svg {
+        width: 20px;
+      }
+      .cell small {
+        font-size: 11px;
+      }
+      #explanation {
+        margin: 16px 0;
+      }
+      header {
+        height: 65px;
+      }
+      .brand {
+        font-size: 20px;
+        gap: 6px;
+      }
+      .brand svg {
+        width: 26px;
+      }
+      nav {
+        font-size: 13px;
+        gap: 12px;
+      }
+      #source {
+        padding: 7px 10px;
+      }
+      footer {
+        align-items: start;
+        flex-direction: column;
+        gap: 5px;
+      }
+      .pick {
+        padding: 10px;
+      }
+      .pick code {
+        font-size: 13px;
+      }
+    }
+    @media (max-width: 520px) {
+      header {
+        height: auto;
+        min-height: 63px;
+        flex-wrap: wrap;
+        gap: 4px;
+        padding: 9px 0;
+      }
+      nav {
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      #examples {
+        order: 3;
+        display: block;
+      }
+      #explanation p {
+        font-size: 14px;
+      }
+      h2 {
+        font-size: 17px;
+      }
+      .cell {
+        min-height: 88px;
+      }
+      .sign {
+        font-size: 17px;
+      }
+      .pick {
+        gap: 10px;
+      }
+    }
+  </style>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="#172f2b" aria-hidden="true">
+        <rect width="14" height="14" rx="3" />
+        <rect y="18" width="14" height="14" rx="3" />
+        <rect x="18" y="18" width="14" height="14" rx="3" />
+        <path d="M17 7 25 0 32 7 25 14Z" fill="#078449" /></svg
+      >Greenflip
+    </div>
+    <nav>
+      <a hidden id="examples"></a><button id="lang"></button
+      ><a id="source" href="https://github.com/iYuMei/greenflip">GitHub</a>
+    </nav>
+  </header>
+  <main>
+    <div id="lead">
+      <h1 id="title"></h1>
+      <p id="subtitle"></p>
+    </div>
+    <div id="workspace">
+      <section id="replay">
+        <div class="line">
+          <h2 id="matrixTitle"></h2>
+          <button id="overview"></button>
+        </div>
+        <div id="matrix" role="group"></div>
+        <div id="explanation" aria-live="polite">
+          <h3 id="finding"></h3>
+          <code id="testname"></code>
+          <p id="reason"></p>
+        </div>
+      </section>
+      <section>
+        <div class="line">
+          <h2 id="picker"></h2>
+          <span id="count" class="sub" aria-live="polite"></span>
+        </div>
+        <div id="controls">
+          <input id="search" type="search" autocomplete="off" /><select
+            id="filter"
+          ></select>
+        </div>
+        <div id="list"></div>
+      </section>
+    </div>
+    <details>
+      <summary id="method"></summary>
+      <p id="notes"></p>
+      <code id="files"></code>
+    </details>
+  </main>
+  <footer><span id="origin"></span><code id="refs"></code></footer>
+  <script type="application/json" id="data">
+    __GREENFLIP_DATA__
+  </script>
+  <script>
+    "use strict";
+    const data = JSON.parse(document.getElementById("data").textContent);
+    const $ = (id) => document.getElementById(id);
+    const put = (id, value) => {
+      $(id).textContent = value;
+    };
+    const create = (name, cls = "", text = "") => {
+      const e = document.createElement(name);
+      e.className = cls;
+      e.textContent = text;
+      return e;
+    };
+    let zh = /^zh/i.test(navigator.language),
+      selected = data.rows.find((r) => !r.tags.includes("neutral")) || null;
+    const t = (en, cn) => (zh ? cn : en);
+    const keys = ["BB", "BH", "HB", "HH"];
+    const tagsCN = {
+      "old-break": "旧测试失败",
+      removed: "用例消失",
+      skipped: "新增跳过",
+      "head-fail": "新版失败",
+      "base-fail": "基线失败",
+      witness: "修复证据",
+      neutral: "未翻转",
+      drift: "发现结果变化",
+      unknown: "无法判断",
+    };
+    const states = {
+      pass: ["Pass", "通过", "M4 12l5 5L20 6"],
+      fail: ["Fail", "失败", "M5 5l14 14M19 5 5 19"],
+      skip: ["Skip", "跳过", "M5 6l8 6-8 6zM18 6v12"],
+      missing: ["Absent", "缺失", "M5 12h14"],
+      error: ["Error", "错误", "M12 4v10m0 5v1"],
+      unstable: ["Unstable", "不稳定", "M2 12h5l3-8 4 16 3-8h5"],
+    };
+    const label = (k) => (zh ? tagsCN[k] : data.labels[k]);
+    const state = (k) => states[k][zh ? 1 : 0];
+    function icon(key) {
+      const ns = "http://www.w3.org/2000/svg",
+        s = document.createElementNS(ns, "svg"),
+        p = document.createElementNS(ns, "path");
+      s.setAttribute("viewBox", "0 0 24 24");
+      s.setAttribute("aria-hidden", "true");
+      for (const [a, b] of Object.entries({
+        d: states[key][2],
+        stroke: "currentColor",
+        "stroke-width": 2.8,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        fill: "none",
+      }))
+        p.setAttribute(a, b);
+      s.append(p);
+      return s;
+    }
+    function explain(tag) {
+      return {
+        "old-break": t(
+          "Keep the old tests fixed. This case passed on base code and failed on head code. Check whether the requirement changed.",
+          "固定旧测试，旧代码通过，新代码失败。请核对这项行为是否应当改变。",
+        ),
+        removed: t(
+          "A previously executed ID disappeared from the head run. Check for a rename, deletion or discovery change.",
+          "曾经执行的用例在新版消失。请核对改名、删除或发现规则的变化。",
+        ),
+        skipped: t(
+          "This case ran on the base revision and is now skipped. Check the skip condition before merging.",
+          "这条测试在旧版本执行过，新版本跳过了它。合并前请核对跳过条件。",
+        ),
+        "head-fail": t(
+          "The head tests fail against the head code. Inspect this assertion first.",
+          "新测试在新代码上失败，请先检查这个断言。",
+        ),
+        "base-fail": t(
+          "The base already failed this check. Establish a healthy baseline before attributing the failure.",
+          "旧版本在这条测试上已经失败。请先核实基线。",
+        ),
+        witness: t(
+          "Keep the new tests fixed. This assertion fails on base code and passes on head code. It distinguishes the revisions.",
+          "固定新测试，旧代码断言失败，新代码通过。该测试能区分两个版本。",
+        ),
+        neutral: t(
+          "No directional assertion flip was observed for this ID. Inspect skipped and missing cells separately.",
+          "这个用例未出现方向性断言翻转。请单独核对跳过和缺失状态。",
+        ),
+        drift: t(
+          "Changing only the code changed whether this test ran. Check discovery, conditions and configuration.",
+          "只替换代码就改变了此用例是否执行，请核对发现规则、运行条件和配置。",
+        ),
+        unknown: t(
+          "At least one run was incomplete or unstable. No verdict is inferred. See run details below.",
+          "至少一次运行未完成或不稳定，无法判断。请查看下方运行详情。",
+        ),
+      }[tag];
+    }
+    function detail() {
+      put(
+        "matrixTitle",
+        selected
+          ? t("Test replay", "单项回放")
+          : t("Suite overview", "全部测试"),
+      );
+      put("overview", t("Show totals", "查看汇总"));
+      $("overview").hidden = !selected;
+      const m = $("matrix");
+      m.replaceChildren(
+        create("span"),
+        create("div", "axis", t("Base tests", "旧测试")),
+        create("div", "axis", t("Head tests", "新测试")),
+      );
+      keys.forEach((k, i) => {
+        const code =
+            i < 2 ? t("Base code", "旧代码") : t("Head code", "新代码"),
+          suite = i % 2 ? t("Head tests", "新测试") : t("Base tests", "旧测试");
+        if (i % 2 === 0) m.append(create("div", "axis row", code));
+        const s = data.summary[k],
+          key = selected
+            ? selected.states[i]
+            : data.issues[k]
+              ? "error"
+              : s.fail
+                ? "fail"
+                : "pass";
+        const el = create("div", "cell " + key),
+          sign = create("div", "sign");
+        sign.append(icon(key), document.createTextNode(state(key)));
+        el.append(sign);
+        el.setAttribute("aria-label", [code, suite, state(key)].join(", "));
+        if (!selected)
+          el.append(
+            create(
+              "small",
+              "",
+              Object.keys(s)
+                .filter((x) => s[x])
+                .map((x) => s[x] + " " + state(x))
+                .join(" · "),
+            ),
+          );
+        m.append(el);
+      });
+      put(
+        "finding",
+        selected
+          ? selected.tags.map(label).join(" · ")
+          : t("Four runs, two comparisons", "四次运行，两组对照"),
+      );
+      put("testname", selected ? selected.id : "");
+      put(
+        "reason",
+        selected
+          ? selected.tags.map(explain).join(" ")
+          : t(
+              "Read down each column to compare the code with a fixed test suite. Counts show the first attempt.",
+              "逐列从上往下看，固定测试集，比较两版代码。统计采用首次运行结果。",
+            ),
+      );
+    }
+    function list() {
+      const q = $("search").value.toLowerCase(),
+        f = $("filter").value,
+        root = $("list");
+      root.replaceChildren();
+      const rows = data.rows.filter(
+        (r) => (!f || r.tags.includes(f)) && r.id.toLowerCase().includes(q),
+      );
+      put("count", rows.length + " / " + data.rows.length);
+      if (!rows.length)
+        root.append(
+          create(
+            "p",
+            "sub",
+            t(
+              "No tests match. Try another name or filter.",
+              "没有匹配项，试试其他名称或筛选条件。",
+            ),
+          ),
+        );
+      for (const row of rows) {
+        const btn = create("button", "pick"),
+          mini = create("div", "mini"),
+          text = create("div");
+        btn.setAttribute("aria-pressed", String(selected === row));
+        mini.setAttribute("aria-hidden", "true");
+        row.states.forEach((key) => {
+          const tile = create("span", key);
+          tile.append(icon(key));
+          mini.append(tile);
+        });
+        text.append(
+          create("code", "", row.id),
+          create("div", "sub", row.tags.map(label).join(" · ")),
+        );
+        btn.append(mini, text);
+        btn.onclick = () => {
+          selected = row;
+          detail();
+          root
+            .querySelector("[aria-pressed=true]")
+            ?.setAttribute("aria-pressed", "false");
+          btn.setAttribute("aria-pressed", "true");
+          if (matchMedia("(max-width:850px)").matches)
+            $("replay").scrollIntoView({ block: "start" });
+        };
+        root.append(btn);
+      }
+    }
+    function render() {
+      document.documentElement.lang = zh ? "zh-CN" : "en";
+      put("lang", zh ? "English" : "中文");
+      const h = data.summary.HH,
+        broken = data.counts["old-break"] || 0;
+      const title = {
+        incomplete: t("The replay is incomplete.", "回放尚未完成。"),
+        witnessed: t("The fix has a witness.", "找到了能验证修复的测试。"),
+        "no-signal": t(
+          "No test distinguished the revisions.",
+          "未发现能区分版本的断言。",
+        ),
+        review: h.fail
+          ? t("Head tests are failing.", "新版本测试失败。")
+          : broken
+            ? t(
+                "Head passed. An old test failed.",
+                "新版通过了，旧测试却失败了。",
+              )
+            : t("This change needs review.", "这次变更需要复查。"),
+      };
+      put("title", title[data.status]);
+      put(
+        "subtitle",
+        data.demo
+          ? t(
+              "A checkout patch fixes the last item in stock, but breaks free shipping at $50.",
+              "示例补丁修复了最后一件库存的判断，却让刚好满 50 美元的订单失去包邮。",
+            )
+          : t(
+              "Select a test to compare both code revisions with the same assertions.",
+              "选择一个测试，用相同断言对照两版实现。",
+            ),
+      );
+      put("picker", t("Test cases", "测试用例"));
+      put("method", t("Run details & changed files", "运行详情与变更文件"));
+      const old = $("filter").value;
+      $("filter").replaceChildren(
+        new Option(t("All outcomes", "全部结果"), ""),
+      );
+      for (const k of Object.keys(data.labels))
+        if (data.counts[k])
+          $("filter").add(
+            new Option(label(k) + " (" + data.counts[k] + ")", k),
+          );
+      $("filter").value = old;
+      $("filter").setAttribute("aria-label", t("Filter outcomes", "筛选结果"));
+      $("search").placeholder = t("Find a test", "查找用例");
+      $("search").setAttribute("aria-label", $("search").placeholder);
+      put(
+        "notes",
+        t(
+          "Each run uses one commit’s test directory and the other selected tree for everything else. Configuration travels with code. Missing IDs can be renames. Results do not determine intent.",
+          "每次从一个提交取测试目录，其余文件来自选定的代码版本。配置随代码切换。用例缺失可能源于改名，结果不能判断意图。",
+        ),
+      );
+      put(
+        "files",
+        [
+          data.runner +
+            " · " +
+            data.target +
+            " · Python " +
+            data.python +
+            " · " +
+            data.repeat +
+            "× · " +
+            data.timeout +
+            "s",
+          ...Object.entries(data.issues).map(([k, v]) => k + " " + v),
+          ...Object.entries(data.refs).map(([k, v]) => k + " " + v),
+          ...Object.entries(data.changed).flatMap(([k, paths]) =>
+            paths.map((p) => k + "   " + p),
+          ),
+        ].join("\n"),
+      );
+      put(
+        "refs",
+        data.refs.base.slice(0, 9) + " → " + data.refs.head.slice(0, 9),
+      );
+      put(
+        "origin",
+        "Greenflip " +
+          data.version +
+          "  /  " +
+          (data.demo
+            ? t("Synthetic checkout demo", "模拟结账示例")
+            : data.project || t("Local replay", "本地回放")),
+      );
+      if (data.project || data.online) {
+        $("examples").hidden = false;
+        $("examples").href = data.demo ? "more.html" : "index.html";
+        put(
+          "examples",
+          data.demo ? t("Real patch", "真实补丁") : t("Shop demo", "商店示例"),
+        );
+      }
+      detail();
+      list();
+    }
+    $("lang").onclick = () => {
+      zh = !zh;
+      render();
+    };
+    $("search").oninput = $("filter").onchange = () => {
+      list();
+      if (!$("list").querySelector("[aria-pressed=true]")) {
+        selected = null;
+        detail();
+      }
+    };
+    $("overview").onclick = () => {
+      selected = null;
+      detail();
+      list();
+    };
+    render();
+  </script>
+</html>
