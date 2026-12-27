@@ -12,6 +12,7 @@ class Cases:
     def __init__(self):
         self.rows = {}
         self.duplicate = False
+        self.problem = None
 
     def add(self, key, state):
         if key in self.rows:
@@ -49,6 +50,22 @@ class Results(unittest.TestResult):
         self.record(test, PASS)
 
     def addFailure(self, test, err):
+        # unittest reports setUp/tearDown assertion failures through the
+        # same callback as assertions in the test body.
+        tb = err[2]
+        while tb:
+            if tb.tb_frame.f_code.co_name in {
+                "_callSetUp",
+                "_callTearDown",
+                "_callCleanup",
+                "setUp",
+                "tearDown",
+                "asyncSetUp",
+                "asyncTearDown",
+            }:
+                self.record(test, ERROR)
+                return
+            tb = tb.tb_next
         self.record(test, FAIL)
 
     def addError(self, test, err):
@@ -74,6 +91,14 @@ def run_pytest(tests, cases):
     import pytest
 
     class Plugin:
+        def pytest_collectreport(self, report):
+            if report.failed:
+                cases.problem = "collection failed"
+
+        def pytest_sessionfinish(self, session):
+            if not cases.problem and len(cases.rows) != session.testscollected:
+                cases.problem = "some collected tests did not run"
+
         @pytest.hookimpl(hookwrapper=True)
         def pytest_runtest_makereport(self, item, call):
             report = (yield).get_result()
@@ -110,7 +135,14 @@ def main(runner, tests, output):
     else:
         code = run_pytest(tests, cases)
     with open(output, "x", encoding="utf-8") as f:
-        json.dump({"cases": cases.rows, "duplicate": cases.duplicate}, f)
+        json.dump(
+            {
+                "cases": cases.rows,
+                "duplicate": cases.duplicate,
+                "problem": cases.problem,
+            },
+            f,
+        )
     return code
 
 

@@ -201,3 +201,76 @@ def test_item(n):
         )
         self.assertEqual(r["exit"], 2)
         self.assertNotIn("private", json.dumps(r))
+
+    def test_fixture_assertion_is_not_a_witness(self):
+        suite = (
+            TESTS
+            + """
+class New(unittest.TestCase):
+    def setUp(self):
+        self.assertTrue(shop.in_stock(1))
+    def test_guard(self):
+        pass
+"""
+        )
+        r = self.run_pair(suite=suite)
+        self.assertEqual(r["exit"], 2)
+        self.assertNotIn("witness", r["counts"])
+
+    def interrupted_pytest(self, extra):
+        checkout_pair(self.root, (SHOP, TESTS), (FIX + "\nNEW=1\n", TESTS + NEW))
+        (self.root / "tests/conftest.py").write_text(
+            "def pytest_configure(config): config.option.maxfail=1\n"
+        )
+        (self.root / "tests/test_z.py").write_text(extra)
+        git(self.root, "add", ".")
+        git(
+            self.root,
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "commit.gpgSign=false",
+            "commit",
+            "-qm",
+            "additional tests",
+        )
+        r = compare(self.root, "HEAD~2", "HEAD", runner="pytest")
+        self.assertEqual(r["exit"], 2)
+        self.assertNotIn("witness", r["counts"])
+        return r["issues"]["BH"]
+
+    @unittest.skipUnless(find_spec("pytest"), "optional pytest adapter")
+    def test_partial_collection(self):
+        # Only head code has NEW. Base code plus head tests has both a
+        # collection error and a failing assertion.
+        checkout_pair(self.root, (SHOP, TESTS), (FIX + "\nNEW=1\n", TESTS + NEW))
+        (self.root / "tests/test_z.py").write_text("from shop import NEW\n")
+        (self.root / "tests/conftest.py").write_text(
+            "def pytest_configure(config): config.option.continue_on_collection_errors=True\n"
+        )
+        git(self.root, "add", ".")
+        git(
+            self.root,
+            "-c",
+            "user.name=test",
+            "-c",
+            "user.email=test@example.org",
+            "-c",
+            "commit.gpgSign=false",
+            "commit",
+            "-qm",
+            "collection test",
+        )
+        r = compare(self.root, "HEAD~2", "HEAD", runner="pytest")
+        self.assertEqual(r["exit"], 2)
+        self.assertNotIn("witness", r["counts"])
+        self.assertEqual(r["issues"]["BH"], "collection failed")
+
+    @unittest.skipUnless(find_spec("pytest"), "optional pytest adapter")
+    def test_fail_fast(self):
+        self.assertEqual(
+            self.interrupted_pytest("def test_later(): pass\n"),
+            "some collected tests did not run",
+        )

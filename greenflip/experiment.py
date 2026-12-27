@@ -63,6 +63,8 @@ def run_one(repo, tree, tests, runner, timeout):
                 rows = data["cases"]
                 if data["duplicate"]:
                     problem = "duplicate test ID"
+                elif data["problem"]:
+                    problem = data["problem"]
                 elif proc.returncode not in (0, 1):
                     problem = f"runner exit {proc.returncode}"
                 elif "error" in rows.values():
