@@ -274,3 +274,28 @@ class New(unittest.TestCase):
             self.interrupted_pytest("def test_later(): pass\n"),
             "some collected tests did not run",
         )
+
+    def test_fixture_subtest_is_incomplete(self):
+        suite = (
+            TESTS
+            + """
+class New(unittest.TestCase):
+    def setUp(self):
+        with self.subTest(): self.assertTrue(shop.in_stock(1))
+    def test_guard(self): pass
+"""
+        )
+        self.assertEqual(self.run_pair(suite=suite)["exit"], 2)
+
+    @unittest.skipUnless(find_spec("pytest"), "optional pytest adapter")
+    def test_pytest_with_unittest_fixture(self):
+        suite = (
+            TESTS
+            + """
+class New(unittest.TestCase):
+    def setUp(self):
+        self.assertTrue(shop.in_stock(1))
+    def test_guard(self): pass
+"""
+        )
+        self.assertEqual(self.run_pair(suite=suite, runner="pytest")["exit"], 2)

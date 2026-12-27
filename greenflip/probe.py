@@ -20,6 +20,24 @@ class Cases:
         self.rows[key] = state
 
 
+def fixture_failure(tb):
+    """Fixture assertions may reach all three reporting paths, including pytest."""
+    while tb:
+        frame = tb.tb_frame
+        if frame.f_code.co_name in {
+            "_callSetUp",
+            "_callTearDown",
+            "_callCleanup",
+            "setUp",
+            "tearDown",
+            "asyncSetUp",
+            "asyncTearDown",
+        } and isinstance(frame.f_locals.get("self"), unittest.TestCase):
+            return True
+        tb = tb.tb_next
+    return False
+
+
 class Results(unittest.TestResult):
     """Count subtests at method granularity. Fixture errors also invalidate a run."""
 
@@ -50,23 +68,7 @@ class Results(unittest.TestResult):
         self.record(test, PASS)
 
     def addFailure(self, test, err):
-        # unittest reports setUp/tearDown assertion failures through the
-        # same callback as assertions in the test body.
-        tb = err[2]
-        while tb:
-            if tb.tb_frame.f_code.co_name in {
-                "_callSetUp",
-                "_callTearDown",
-                "_callCleanup",
-                "setUp",
-                "tearDown",
-                "asyncSetUp",
-                "asyncTearDown",
-            }:
-                self.record(test, ERROR)
-                return
-            tb = tb.tb_next
-        self.record(test, FAIL)
+        self.record(test, ERROR if fixture_failure(err[2]) else FAIL)
 
     def addError(self, test, err):
         self.record(test, ERROR)
@@ -83,7 +85,11 @@ class Results(unittest.TestResult):
     def addSubTest(self, test, subtest, err):
         if err is not None:
             self.record(
-                test, FAIL if issubclass(err[0], test.failureException) else ERROR
+                test,
+                FAIL
+                if issubclass(err[0], test.failureException)
+                and not fixture_failure(err[2])
+                else ERROR,
             )
 
 
@@ -112,7 +118,13 @@ def run_pytest(tests, cases):
                 assertion = call.excinfo and call.excinfo.errisinstance(
                     (AssertionError, pytest.fail.Exception)
                 )
-                cases.rows[key] = FAIL if report.when == "call" and assertion else ERROR
+                cases.rows[key] = (
+                    FAIL
+                    if report.when == "call"
+                    and assertion
+                    and not fixture_failure(call.excinfo.tb)
+                    else ERROR
+                )
             elif report.when == "call":
                 cases.rows[key] = PASS
 
