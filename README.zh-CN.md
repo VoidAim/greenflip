@@ -2,7 +2,7 @@
 
 AI 同时改了实现和测试。新版本通过了，究竟是哪一处改动让它通过的？
 
-[在线交互样例](https://iyumei.github.io/greenflip/) · [真实项目回放](https://iyumei.github.io/greenflip/more.html) · [English](README.md)
+[在线交互样例](https://voidaim.github.io/greenflip/) · [真实项目回放](https://voidaim.github.io/greenflip/more.html) · [English](README.md)
 
 演示里的购物车修复了最后一件库存的判断，却让刚好满 50 美元的订单失去包邮。测试输入也从 50 改成了 51。新版本能通过全部启用的测试，旧测试一跑，边界问题就暴露出来了。
 
@@ -11,7 +11,7 @@ AI 同时改了实现和测试。新版本通过了，究竟是哪一处改动�
 需要 Python 3.9 及以上版本和 Git。内置样例和 unittest 模式无需安装第三方依赖。
 
 ```sh
-git clone https://github.com/iYuMei/greenflip.git
+git clone https://github.com/VoidAim/greenflip.git
 cd greenflip
 python3 -m greenflip demo --out greenflip-report
 ```
@@ -37,4 +37,4 @@ python3 -m greenflip compare main HEAD --repo ../your-project --tests tests \
 
 一次只交换一个目录，外部配置和辅助代码随实现版本切换。改名可能被视为消失。测试失败也可能来自有意的需求变更。工具无法从全绿推断每条断言都有用，也无法判定作者动机。
 
-[三个开源项目实测及论文来源](docs/evidence.md) · [下载单文件版本](https://github.com/iYuMei/greenflip/releases/latest)
+[三个开源项目实测及论文来源](docs/evidence.md) · [下载单文件版本](https://github.com/VoidAim/greenflip/releases/latest)

@@ -4,9 +4,9 @@
 
 Run both test suites against both Git revisions. See exactly which assertions separate the two implementations, which old expectations broke, and which test IDs disappeared.
 
-[Try the interactive demo](https://iyumei.github.io/greenflip/) · [Real 944-case replay](https://iyumei.github.io/greenflip/more.html) · [中文指南](README.zh-CN.md) · [Download](https://github.com/iYuMei/greenflip/releases/latest)
+[Try the interactive demo](https://voidaim.github.io/greenflip/) · [Real 944-case replay](https://voidaim.github.io/greenflip/more.html) · [中文指南](README.zh-CN.md) · [Download](https://github.com/VoidAim/greenflip/releases/latest)
 
-[![Greenflip showing the free shipping test passing three ways and failing on new code with the old test](docs/demo.png)](https://iyumei.github.io/greenflip/)
+[![Greenflip showing the free shipping test passing three ways and failing on new code with the old test](docs/demo.png)](https://voidaim.github.io/greenflip/)
 
 The demo patch fixes a stock check and quietly moves free shipping from $50 to $51. The new suite passes. Run the old test against the new code and the missing boundary becomes visible.
 
@@ -15,7 +15,7 @@ The demo patch fixes a stock check and quietly moves free shipping from $50 to $
 Python 3.9+ and Git. No service, API key or runtime dependency for unittest.
 
 ```sh
-git clone https://github.com/iYuMei/greenflip.git
+git clone https://github.com/VoidAim/greenflip.git
 cd greenflip
 python3 -m greenflip demo --out greenflip-report
 ```
@@ -34,7 +34,7 @@ python3 -m greenflip compare main HEAD --repo ../your-project --tests tests \
 
 Use the same Python interpreter as your target project. For pytest, install pytest in that environment. For unittest, omit `--runner pytest`. To narrow pytest discovery, add `--pytest-file test_cart.py` relative to the swapped directory. Both refs must contain that file. Supply a fresh output path. Omit `--out` for terminal only.
 
-You can also install from this checkout with `python3 -m pip install .`, or use the [single-file release](https://github.com/iYuMei/greenflip/releases/latest/download/greenflip.pyz) as `python3 greenflip.pyz demo`. Review [agent integration](docs/agents.md) for an example.
+You can also install from this checkout with `python3 -m pip install .`, or use the [single-file release](https://github.com/VoidAim/greenflip/releases/latest/download/greenflip.pyz) as `python3 greenflip.pyz demo`. Review [agent integration](docs/agents.md) for an example.
 
 ## Read the two columns
 
