@@ -4,7 +4,7 @@ import ast
 import hashlib
 import re
 import warnings
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 # Only these short, fixed descriptions leave the analyzer, alongside identifiers
@@ -27,6 +27,7 @@ class Check:
     kind: str
     subjects: tuple
     line: int
+    statement: str
 
 
 def _check(node):
@@ -41,6 +42,7 @@ def _check(node):
             kind,
             tuple(ast.dump(a) for a in args if not isinstance(a, ast.Constant)),
             line,
+            ast.dump(node),
         )
 
     def truth(expr):
@@ -70,20 +72,37 @@ def _check(node):
         and f.attr.startswith("assert")
     ):
         return None
-    args = call.args
-    if f.attr == "assertTrue" and args:
+    # Bind the documented unittest operands. A message is never a subject.
+    params = {
+        "assertTrue": ("expr",),
+        "assertIsNotNone": ("obj",),
+        "assertEqual": ("first", "second"),
+        "assertIs": ("expr1", "expr2"),
+    }.get(f.attr)
+    if not params or any(isinstance(arg, ast.Starred) for arg in call.args):
+        return shape("other")
+    names = (*params, "msg")
+    if len(call.args) > len(names):
+        return shape("other")
+    bound = dict(zip(names, call.args))
+    for kw in call.keywords:
+        if kw.arg not in names or kw.arg in bound:
+            return shape("other")
+        bound[kw.arg] = kw.value
+    if not all(name in bound for name in params):
+        return shape("other")
+    args = [bound[name] for name in params]
+    if f.attr == "assertTrue":
         return truth(args[0])
-    if f.attr == "assertIsNotNone" and args:
+    if f.attr == "assertIsNotNone":
         return shape("presence", args[0])
-    if f.attr in ("assertEqual", "assertIs") and len(args) >= 2:
-        if (
-            f.attr == "assertIs"
-            and isinstance(args[1], ast.Constant)
-            and args[1].value is True
-        ):
-            return shape("truth", args[0])
-        return shape("value", *args[:2])
-    return shape("other")
+    if (
+        f.attr == "assertIs"
+        and isinstance(args[1], ast.Constant)
+        and args[1].value is True
+    ):
+        return shape("truth", args[0])
+    return shape("value", *args)
 
 
 def _checks(fn):
@@ -142,30 +161,58 @@ def _tests(source):
         raise ScanProblem("unsupported Python source") from exc
 
 
-def _changes(old, new):
-    # Compare the set of expectations, not statement positions. An existing
-    # non-None check must not explain a missing truth check in a different line.
-    def targets(checks, kind):
-        return {x for c in checks if c.kind == kind for x in c.subjects}
+def _group(checks):
+    # A variable may be reused and checked several times in the same function.
+    groups = defaultdict(list)
+    for check in checks:
+        if check.kind == "constant":
+            groups["constant", None].append(check)
+        for key in dict.fromkeys(check.subjects):
+            groups[check.kind, key].append(check)
+    return groups
 
-    lines = {
-        k: c.line for c in reversed(new) if c.kind == "presence" for k in c.subjects
+
+def _excess(items, other):
+    """Find surplus occurrences for one rule and subject, preserving locations."""
+    extra = len(items) - len(other)
+    if extra <= 0:
+        return []
+    if not other:
+        return items
+    # Prefer unchanged statements on the same line, then relocated statements.
+    exact = Counter(other)
+    syntax = Counter(item.statement for item in other)
+    remaining = []
+    for item in items:
+        if exact[item]:
+            exact[item] -= 1
+            syntax[item.statement] -= 1
+        else:
+            remaining.append(item)
+    unmatched = []
+    for item in remaining:
+        if syntax[item.statement]:
+            syntax[item.statement] -= 1
+        else:
+            unmatched.append(item)
+    # Other differences such as message edits can make alignment ambiguous.
+    return unmatched[-extra:]
+
+
+def _changes(old, new):
+    left, right = _group(old), _group(new)
+    added = {
+        key: iter(_excess(items, left.get((kind, key), ())))
+        for (kind, key), items in right.items()
+        if kind == "presence"
     }
-    added = lines.keys() - targets(old, "presence")
-    alerts = set()
-    for kind in ("truth", "value"):
-        lost = targets(old, kind) - targets(new, kind)
-        for item in old:
-            if item.kind != kind:
-                continue
-            for key in item.subjects:
-                if key in added and key in lost and key not in alerts:
-                    alerts.add(key)
-                    yield kind + "-to-presence", item.line, lines[key]
-    counts = Counter(c.kind for c in old)
-    literal = [c for c in new if c.kind == "constant"]
-    if len(literal) > counts["constant"]:
-        yield "constant-true", None, literal[counts["constant"]].line
+    for (kind, key), items in left.items():
+        if kind in ("truth", "value") and key in added:
+            lost = _excess(items, right.get((kind, key), ()))
+            for a, b in zip(lost, added[key]):
+                yield kind + "-to-presence", a.line, b.line
+    for item in _excess(right["constant", None], left["constant", None]):
+        yield "constant-true", None, item.line
     if len(old) > len(new):
         yield "fewer-checks", None, None
 

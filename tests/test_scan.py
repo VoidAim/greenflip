@@ -63,6 +63,61 @@ class SourceRules(unittest.TestCase):
                 self.assertEqual(self.changed(old, new), [rule + "-to-presence"])
                 self.assertEqual(self.changed(new, old), [])
 
+    def test_keyword_operands_and_messages(self):
+        for old, new, kind in [
+            ("self.assertTrue(expr=f())", "self.assertIsNotNone(obj=f())", "truth"),
+            ("self.assertTrue(msg='why', expr=f())", "assert f() is not None", "truth"),
+            (
+                "self.assertEqual(second=3, first=f())",
+                "self.assertIsNotNone(f())",
+                "value",
+            ),
+            (
+                "self.assertIs(f(), expr2=True)",
+                "self.assertIsNotNone(obj=f(), msg='why')",
+                "truth",
+            ),
+        ]:
+            self.assertEqual(self.changed(old, new), [kind + "-to-presence"])
+        self.assertEqual(
+            self.changed("self.assertTrue(x, msg=y)", "self.assertIsNotNone(obj=y)"), []
+        )
+        self.assertEqual(
+            self.changed("self.assertTrue(*args)", "self.assertIsNotNone(obj=args)"), []
+        )
+
+    def test_preserve_multiplicity_and_locations(self):
+        before = b"def test_price():\n    ok = cost(60)\n    assert ok\n    ok = cost(50)\n    assert ok\n"
+        for line in (3, 5):
+            rows = before.splitlines(keepends=True)
+            rows[line - 1] = b"    assert ok is not None\n"
+            after = b"".join(rows)
+            _, findings, _ = compare_source(before, after)
+            self.assertEqual(len(findings), 1)
+            self.assertEqual(findings[0]["rule"], "truth-to-presence")
+            self.assertEqual(
+                (findings[0]["base_line"], findings[0]["head_line"]), (line, line)
+            )
+            both = after.replace(b"assert ok\n", b"assert ok is not None\n")
+            _, findings, _ = compare_source(after, both)
+            self.assertEqual([f["head_line"] for f in findings], [8 - line])
+        self.assertEqual(self.changed("assert x; assert x", "assert x; assert x"), [])
+        self.assertEqual(
+            self.changed(
+                "assert x; assert y is not None", "assert y is not None; assert x"
+            ),
+            [],
+        )
+
+    def test_new_literal_avoids_an_unchanged_literal(self):
+        old = b"def test_x():\n    assert x, 'boundary'\n    assert True, 'legacy'\n"
+        for prefix in (b"", b"# inserted\n"):
+            _, notes, _ = compare_source(
+                old, prefix + old.replace(b"assert x", b"assert True")
+            )
+            self.assertEqual([x["rule"] for x in notes], ["constant-true"])
+            self.assertEqual(notes[0]["head_line"], 2 + int(bool(prefix)))
+
     def test_unchanged_or_unrelated_checks(self):
         for old, new in [
             ("assert total(50)", "assert total(51) is not None"),

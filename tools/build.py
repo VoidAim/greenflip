@@ -1,9 +1,7 @@
-"""Build the stdlib zipapp and two static examples from the same renderer."""
+"""Build a reproducible zipapp and three examples from the same renderer."""
 
 import json
-import shutil
-import tempfile
-import zipapp
+import zipfile
 from pathlib import Path
 
 from greenflip.demo import demo
@@ -14,16 +12,20 @@ def main():
     out = Path("dist")
     site = out / "site"
     site.mkdir(exist_ok=True, parents=True)
-    with tempfile.TemporaryDirectory() as folder:
-        root = Path(folder)
-        target = root / "greenflip"
-        target.mkdir()
-        for path in Path("greenflip").iterdir():
-            if path.suffix in {".py", ".html"}:
-                shutil.copy(path, target)
-        shutil.copy("LICENSE", root)
-        shutil.copy(target / "__main__.py", root)
-        zipapp.create_archive(root, out / "greenflip.pyz", compressed=True)
+    # ZipInfo uses a fixed timestamp. Keep local mtimes, user permissions and
+    # filesystem iteration order out of the single-file distribution.
+    files = {"LICENSE": Path("LICENSE"), "__main__.py": Path("greenflip/__main__.py")}
+    for path in sorted(Path("greenflip").iterdir()):
+        if path.suffix in {".py", ".html"}:
+            files[path.as_posix()] = path
+    with zipfile.ZipFile(out / "greenflip.pyz", "w") as archive:
+        for name, path in files.items():
+            entry = zipfile.ZipInfo(name)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            archive.writestr(
+                entry, path.read_bytes(), compress_type=zipfile.ZIP_DEFLATED
+            )
     data = demo()
     assert data["status"] == "review" and data["counts"]["witness"] == 1
     (site / "index.html").write_text(html(dict(data, online=True)), encoding="utf-8")
