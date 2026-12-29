@@ -1,15 +1,16 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "greenflip"
-version = "0.1.1"
-description = "Cross-run old and new tests against both sides of a Git change"
+version = "0.2.0"
+description = "Review changes to Python assertions and cross-run tests against both sides of a Git change"
 readme = "README.md"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.9"
-authors = [{name = "iYuMei"}]
+authors = [{name = "Shane You"}]
 dependencies = []
 
 [project.scripts]

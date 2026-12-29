@@ -70,18 +70,30 @@ def checkout_pair(root, base, head):
         run("commit", "--allow-empty", "-qm", label)
 
 
-def demo():
-    code = SHOP.replace("> 1", "> 0").replace(">= 50", "> 50")
-    suite = (
-        TESTS.split("    def test_paid_shipping")[0]
-        .replace("ships_free(50)", "ships_free(51)")
-        .replace(
-            "    def test_returns",
-            '    @unittest.skip("pending")\n    def test_returns',
+def demo(case="shipping"):
+    code = SHOP.replace("> 1", "> 0")
+    if case == "weaker":
+        suite = (
+            TESTS.replace(
+                "assertTrue(shop.ships_free(50))",
+                "assertIsNotNone(shop.ships_free(50))",
+            )
+            + NEW
         )
-        + NEW
-    )
+    elif case == "shipping":
+        code = code.replace(">= 50", "> 50")
+        suite = (
+            TESTS.split("    def test_paid_shipping")[0]
+            .replace("ships_free(50)", "ships_free(51)")
+            .replace(
+                "    def test_returns",
+                '    @unittest.skip("pending")\n    def test_returns',
+            )
+            + NEW
+        )
+    else:
+        raise ValueError("Unknown demo")
     with TemporaryDirectory() as directory:
         root = Path(directory)
         checkout_pair(root, (SHOP, TESTS), (code, suite))
-        return dict(compare(root, "HEAD^", "HEAD"), demo=True)
+        return dict(compare(root, "HEAD^", "HEAD"), demo=True, example=case)

@@ -21,3 +21,26 @@ jobs:
       - run: python -m unittest discover -v
       - run: python -m tools.build
       - run: cd "$RUNNER_TEMP" && python "$GITHUB_WORKSPACE/dist/greenflip.pyz" demo --out example
+  source-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: refs
+        run: |
+          echo "base=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
+          echo "head=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: ./
+        id: checks
+        with:
+          base: ${{ steps.refs.outputs.base }}
+          head: ${{ steps.refs.outputs.head }}
+      - name: Verify the action returned a completed scan
+        env:
+          STATUS: ${{ steps.checks.outputs.status }}
+        run: test "$STATUS" = no-findings || test "$STATUS" = review

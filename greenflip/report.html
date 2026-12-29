@@ -347,7 +347,115 @@
       color: var(--muted);
       font-size: 13px;
     }
+    [hidden] {
+      display: none !important;
+    }
+    #cases {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px;
+    }
+    #cases a,
+    #jump,
+    #lang {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+    #cases a:hover,
+    #jump:hover,
+    #lang:hover {
+      text-decoration-thickness: 2px;
+    }
+    #jump {
+      font-size: 14px;
+      font-weight: 600;
+      padding-block: 10px 0;
+    }
+    #lead {
+      padding-block: 29px 26px;
+    }
+    #whatIf {
+      border-top: 1px solid var(--line);
+      margin-top: 14px;
+      padding-top: 14px;
+    }
+    #whatIf h3 {
+      margin-bottom: 9px;
+    }
+    #trial {
+      display: flex;
+      gap: 6px;
+    }
+    #trial button {
+      font: 600 14px var(--mono);
+      padding: 10px 16px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+    }
+    #trial button[aria-pressed="true"] {
+      background: var(--ink);
+      color: white;
+    }
+    #prediction {
+      margin-top: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      font-size: 14px;
+    }
+    #prediction div {
+      border-radius: 6px;
+      padding: 9px 12px;
+      background: var(--tone);
+      min-width: 0;
+    }
+    #prediction strong {
+      display: block;
+    }
+    #review {
+      margin-top: 26px;
+      scroll-margin-top: 16px;
+      overflow-wrap: anywhere;
+    }
+    #counts {
+      color: var(--muted);
+    }
+    #flags {
+      max-height: 360px;
+      overflow-y: auto;
+    }
+    #flags article {
+      margin-top: 14px;
+      border-top: 1px solid var(--line);
+      padding: 14px 0 5px;
+    }
+    #flags h3 {
+      margin-bottom: 5px;
+    }
+    #moves code {
+      display: block;
+      margin-top: 10px;
+    }
+    #flags code,
+    #moves code {
+      color: var(--muted);
+    }
+    #flags p {
+      margin-top: 5px;
+    }
+    #flags mark {
+      background: var(--skip);
+      padding-inline: 4px;
+      color: var(--ink);
+    }
     @media (max-width: 850px) {
+      input,
+      select {
+        font-size: 16px;
+      }
+      #prediction div {
+        padding: 9px;
+      }
       #workspace {
         grid-template-columns: 1fr;
         gap: 16px;
@@ -418,7 +526,7 @@
         font-size: 13px;
       }
     }
-    @media (max-width: 520px) {
+    @media (max-width: 660px) {
       header {
         height: auto;
         min-height: 63px;
@@ -430,9 +538,27 @@
         flex-wrap: wrap;
         gap: 10px;
       }
-      #examples {
-        order: 3;
-        display: block;
+      nav {
+        display: contents;
+      }
+      .brand {
+        margin-right: auto;
+      }
+      #lang {
+        min-height: 40px;
+        padding-inline: 8px;
+      }
+      #cases {
+        order: 4;
+        flex-basis: 100%;
+        gap: 4px 18px;
+      }
+      #cases a {
+        padding: 7px 0;
+        font-size: 14px;
+      }
+      #trial button {
+        min-height: 44px;
       }
       #explanation p {
         font-size: 14px;
@@ -461,7 +587,8 @@
       >Greenflip
     </div>
     <nav>
-      <a hidden id="examples"></a><button id="lang"></button
+      <div hidden id="cases"><a id="examples"></a><a id="alt"></a></div>
+      <button id="lang"></button
       ><a id="source" href="https://github.com/VoidAim/greenflip">GitHub</a>
     </nav>
   </header>
@@ -469,6 +596,7 @@
     <div id="lead">
       <h1 id="title"></h1>
       <p id="subtitle"></p>
+      <button hidden id="jump"></button>
     </div>
     <div id="workspace">
       <section id="replay">
@@ -481,6 +609,15 @@
           <h3 id="finding"></h3>
           <code id="testname"></code>
           <p id="reason"></p>
+          <div id="whatIf" hidden>
+            <h3 id="hypothesis"></h3>
+            <div id="trial" role="group" aria-labelledby="hypothesis">
+              <button type="button">True</button>
+              <button type="button">False</button>
+              <button type="button">None</button>
+            </div>
+            <div id="prediction"></div>
+          </div>
         </div>
       </section>
       <section>
@@ -496,6 +633,16 @@
         <div id="list"></div>
       </section>
     </div>
+    <section id="review" tabindex="-1" hidden>
+      <h2 id="reviewTitle"></h2>
+      <p id="counts"></p>
+      <div id="flags"></div>
+      <details id="moves" hidden>
+        <summary id="moveTitle"></summary>
+        <p id="moveNote"></p>
+        <div id="moveList"></div>
+      </details>
+    </section>
     <details>
       <summary id="method"></summary>
       <p id="notes"></p>
@@ -519,8 +666,19 @@
       e.textContent = text;
       return e;
     };
-    let zh = /^zh/i.test(navigator.language),
-      selected = data.rows.find((r) => !r.tags.includes("neutral")) || null;
+    const weaker = data.example === "weaker";
+    const review = data.assertions;
+    const language = new URLSearchParams(location.search).get("lang");
+    let zh =
+        language === "zh" ||
+        (language !== "en" && /^zh/i.test(navigator.language)),
+      selected =
+        (weaker &&
+          data.rows.find(
+            (r) => r.id === "test_shop.Cart.test_free_shipping",
+          )) ||
+        data.rows.find((r) => !r.tags.includes("neutral")) ||
+        null;
     const t = (en, cn) => (zh ? cn : en);
     const keys = ["BB", "BH", "HB", "HH"];
     const tagsCN = {
@@ -602,6 +760,173 @@
         ),
       }[tag];
     }
+    // Only the synthetic shop has this what-if model. Keep recorded results fixed.
+    let simulated = "False";
+    function counterexample() {
+      const example =
+        weaker && selected?.id === "test_shop.Cart.test_free_shipping";
+      $("whatIf").hidden = !example;
+      if (!example) return;
+      put(
+        "finding",
+        t("Four passes, different checks", "四次都通过，检查条件却变了"),
+      );
+      put(
+        "reason",
+        t(
+          "The function still returns True. The new check also accepts False. Try a hypothetical return value below.",
+          "目前函数仍返回 True。新断言连 False 也会放行。试着改一下假设的返回值。",
+        ),
+      );
+      put("hypothesis", t("What if shipping returned…", "假设包邮判断返回"));
+      for (const button of $("trial").children) {
+        button.setAttribute(
+          "aria-pressed",
+          String(button.textContent === simulated),
+        );
+        button.onclick = () => {
+          simulated = button.textContent;
+          counterexample();
+        };
+      }
+      const prediction = $("prediction");
+      prediction.replaceChildren();
+      for (const [label, method, ok] of [
+        [t("Base", "旧"), "assertTrue", simulated === "True"],
+        [t("Head", "新"), "assertIsNotNone", simulated !== "None"],
+      ]) {
+        const status = ok ? "pass" : "fail";
+        const el = create("div", status);
+        el.append(
+          create("code", "", method),
+          create("strong", "", label + " · " + state(status)),
+        );
+        prediction.append(el);
+      }
+    }
+    function sourceReview() {
+      if (!review) return;
+      const rules = {
+        "truth-to-presence": t(
+          "A truth check became a non-None check. False also passes.",
+          "从检查真值改为只要求结果不为 None，False 也会通过。",
+        ),
+        "value-to-presence": t(
+          "A value comparison became a non-None check. Verify the expected value.",
+          "从比较具体值改为只要求结果不为 None。请核实预期值。",
+        ),
+        "constant-true": t(
+          "A new check asserts the literal True. Check for a missing expression.",
+          "新增断言直接检查常量 True，请核对是否遗漏了表达式。",
+        ),
+        "fewer-checks": t(
+          "Fewer direct checks. Look for helpers or moved assertions.",
+          "直接检查减少了，请核对是否已移入辅助函数或其他用例。",
+        ),
+        "missing-test": t(
+          "This definition disappeared from its old path. Check for a rename or move.",
+          "原路径中不再有这个测试，请核对是否改名或搬移。",
+        ),
+      };
+      const n = review.findings.length,
+        m = review.skipped.length;
+      $("review").hidden = false;
+      $("jump").hidden = !(n || m);
+      put(
+        "jump",
+        t("Review test edits", "查看测试改动") + " (" + (n + m) + ")",
+      );
+      $("jump").onclick = () => {
+        $("review").focus({ preventScroll: true });
+        $("review").scrollIntoView({ block: "start" });
+      };
+      put("reviewTitle", t("Test source review", "测试源码复核"));
+      const scope = review.checked_files + " / " + review.changed_files;
+      put(
+        "counts",
+        t(
+          "Changed Python files checked " +
+            scope +
+            " · Review signals " +
+            n +
+            " · Incomplete " +
+            m +
+            ". Recorded test results appear above.",
+          "已检查 " +
+            scope +
+            " 个变更的 Python 文件。共 " +
+            n +
+            " 条提醒，" +
+            m +
+            " 个文件未完成。这里只看源码变化，运行结果见上方四格。",
+        ),
+      );
+      const root = $("flags");
+      root.replaceChildren();
+      for (const item of review.skipped) {
+        const entry = create("article");
+        entry.append(
+          create("h3", "", t("Check incomplete", "未完成检查")),
+          create("code", "", item.path),
+          create("p", "", item.reason),
+        );
+        root.append(entry);
+      }
+      for (const item of review.findings) {
+        const entry = create("article");
+        const heading = create("h3", "", item.test);
+        const loc = item.head_line ? t("Head", "新版本") : t("Base", "旧版本");
+        entry.append(
+          heading,
+          create(
+            "code",
+            "",
+            loc + " · " + item.path + ":" + (item.head_line || item.base_line),
+          ),
+        );
+        const info = create("p");
+        if (item.rule === "fewer-checks")
+          info.append(
+            create("mark", "", item.base_checks + " → " + item.head_checks),
+            document.createTextNode(" "),
+          );
+        info.append(document.createTextNode(rules[item.rule] || item.rule));
+        entry.append(info);
+        root.append(entry);
+      }
+      $("moves").hidden = !review.moves.length;
+      put(
+        "moveTitle",
+        t("Matching definitions at new paths", "搬移到新路径的同名定义") +
+          " (" +
+          review.moves.length +
+          ")",
+      );
+      put(
+        "moveNote",
+        t(
+          "Identical function syntax. Imports, fixtures and discovery can still change.",
+          "函数语法结构一致，导入、夹具和测试发现规则仍可能改变。",
+        ),
+      );
+      $("moveList").replaceChildren();
+      for (const move of review.moves)
+        $("moveList").append(
+          create(
+            "code",
+            "",
+            move.test +
+              " · " +
+              move.base_path +
+              ":" +
+              move.base_line +
+              " → " +
+              move.head_path +
+              ":" +
+              move.head_line,
+          ),
+        );
+    }
     function detail() {
       put(
         "matrixTitle",
@@ -664,6 +989,7 @@
               "逐列从上往下看，固定测试集，比较两版代码。统计采用首次运行结果。",
             ),
       );
+      counterexample();
     }
     function list() {
       const q = $("search").value.toLowerCase(),
@@ -735,18 +1061,31 @@
               )
             : t("This change needs review.", "这次变更需要复查。"),
       };
-      put("title", title[data.status]);
+      put(
+        "title",
+        weaker
+          ? t(
+              "Five tests pass. One check got weaker.",
+              "五项测试全过，一条断言却放宽了。",
+            )
+          : title[data.status],
+      );
       put(
         "subtitle",
-        data.demo
+        weaker
           ? t(
-              "A checkout patch fixes the last item in stock, but breaks free shipping at $50.",
-              "示例补丁修复了最后一件库存的判断，却让刚好满 50 美元的订单失去包邮。",
+              "The stock fix works. Try the shipping test with a different return value.",
+              "库存修复有效。试一下包邮判断返回其他值时，新旧断言会怎样。",
             )
-          : t(
-              "Select a test to compare both code revisions with the same assertions.",
-              "选择一个测试，用相同断言对照两版实现。",
-            ),
+          : data.demo
+            ? t(
+                "A checkout patch fixes the last item in stock, but breaks free shipping at $50.",
+                "示例补丁修复了最后一件库存的判断，却让刚好满 50 美元的订单失去包邮。",
+              )
+            : t(
+                "Select a test to compare both code revisions with the same assertions.",
+                "选择一个测试，用相同断言对照两版实现。",
+              ),
       );
       put("picker", t("Test cases", "测试用例"));
       put("method", t("Run details & changed files", "运行详情与变更文件"));
@@ -804,8 +1143,16 @@
             : data.project || t("Local replay", "本地回放")),
       );
       if (data.project || data.online) {
-        $("examples").hidden = false;
-        $("examples").href = data.demo ? "more.html" : "index.html";
+        $("cases").hidden = false;
+        const suffix = zh ? "?lang=zh" : "?lang=en";
+        $("examples").href = (data.demo ? "more.html" : "index.html") + suffix;
+        $("alt").href = (weaker ? "index.html" : "weaker.html") + suffix;
+        put(
+          "alt",
+          weaker
+            ? t("Shop demo", "商店示例")
+            : t("Weaker assertion", "断言放宽示例"),
+        );
         put(
           "examples",
           data.demo ? t("Real patch", "真实补丁") : t("Shop demo", "商店示例"),
@@ -813,6 +1160,7 @@
       }
       detail();
       list();
+      sourceReview();
     }
     $("lang").onclick = () => {
       zh = !zh;

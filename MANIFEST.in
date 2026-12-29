@@ -1,0 +1,4 @@
+include action.yml README.zh-CN.md SECURITY.md
+include tools/action.py tools/build.py tools/replay_scan.py
+include tests/__init__.py
+include docs/agents.md docs/replays/scan.csv docs/replays/scan.md docs/replays/more.json

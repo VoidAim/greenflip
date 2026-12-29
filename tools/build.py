@@ -27,6 +27,10 @@ def main():
     data = demo()
     assert data["status"] == "review" and data["counts"]["witness"] == 1
     (site / "index.html").write_text(html(dict(data, online=True)), encoding="utf-8")
+    weak = demo("weaker")
+    assert weak["matrix"]["exit"] == 0 and weak["exit"] == 1
+    assert weak["assertions"]["findings"][0]["rule"] == "truth-to-presence"
+    (site / "weaker.html").write_text(html(dict(weak, online=True)), encoding="utf-8")
     replay = json.loads(Path("docs/replays/more.json").read_text(encoding="utf-8"))
     (site / "more.html").write_text(
         html(dict(replay, project="more-itertools")), encoding="utf-8"

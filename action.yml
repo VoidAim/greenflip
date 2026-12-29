@@ -1,0 +1,36 @@
+name: Greenflip test review
+description: Check committed Python assertions without running the target project
+inputs:
+  base:
+    description: Full commit SHA for the base
+    required: true
+  head:
+    description: Full commit SHA for the change
+    required: true
+  tests:
+    description: Root-relative Python test directory
+    default: tests
+  fail-on-review:
+    description: Fail on source findings as well as incomplete scans
+    default: 'false'
+outputs:
+  status:
+    description: no-findings, review, or incomplete
+    value: ${{ steps.review.outputs.status }}
+  findings:
+    description: Number of review signals
+    value: ${{ steps.review.outputs.findings }}
+  checked-files:
+    description: Number of changed Python files successfully scanned
+    value: ${{ steps.review.outputs.checked-files }}
+runs:
+  using: composite
+  steps:
+    - id: review
+      shell: bash
+      env:
+        GREENFLIP_BASE: ${{ inputs.base }}
+        GREENFLIP_HEAD: ${{ inputs.head }}
+        GREENFLIP_TESTS: ${{ inputs.tests }}
+        GREENFLIP_STRICT: ${{ inputs.fail-on-review }}
+      run: python3 -I -S -B "$GITHUB_ACTION_PATH/tools/action.py"

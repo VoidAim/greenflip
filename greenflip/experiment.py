@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from time import monotonic
 
 from . import __version__
+from .scan import audit
 from .snapshot import InputError, manifest, materialize, partition, resolve, validate
 from .verdict import CELLS, analyze
 
@@ -103,6 +104,7 @@ def compare(
             raise InputError(f"Missing {target} at {ref}")
         if not suite:
             raise InputError(f"No tracked files in {tests!r} at {ref}")
+    assertions = audit(repo, refs, target if pytest_file else tests + "/")
     runs = {}
     for key, (code, suite) in CELLS.items():
         tree = {**trees[code][0], **trees[suite][1]}
@@ -114,6 +116,13 @@ def compare(
         old, new = trees["base"][i], trees["head"][i]
         return sorted(p for p in old.keys() | new.keys() if old.get(p) != new.get(p))
 
+    result = analyze(runs)
+    # Keep the original four-cell result distinct from static review signals.
+    matrix = {"status": result["status"], "exit": result["exit"]}
+    if assertions["skipped"]:
+        result.update(status="incomplete", exit=2)
+    elif assertions["findings"] and result["exit"] != 2:
+        result.update(status="review", exit=1)
     return {
         "schema": 1,
         "version": __version__,
@@ -126,5 +135,7 @@ def compare(
         "timeout": timeout,
         "changed": {"code": changed(0), "tests": changed(1)},
         "runs": runs,
-        **analyze(runs),
+        "matrix": matrix,
+        "assertions": assertions,
+        **result,
     }

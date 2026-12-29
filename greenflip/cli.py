@@ -1,6 +1,7 @@
-"""Command-line interface for trusted Python repositories."""
+"""Separate source inspection from execution of trusted Python repositories."""
 
 import argparse
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -8,19 +9,27 @@ from pathlib import Path
 from . import __version__
 from .demo import demo
 from .experiment import compare
-from .report import write
+from .report import scan_report, source_lines, write
+from .scan import scan
 from .verdict import CELLS, LABELS
 
 
 def parser():
     app = argparse.ArgumentParser(
         prog="greenflip",
-        description="Cross-run two committed Python revisions and their tests. Trusted code only.",
+        description="Inspect changes to Python tests or cross-run trusted revisions.",
     )
     app.add_argument("--version", action="version", version=__version__)
     subs = app.add_subparsers(dest="action", required=True)
     example = subs.add_parser(
         "demo", help="run a built-in example with a green head and a regression"
+    )
+    example.add_argument("--case", choices=("shipping", "weaker"), default="shipping")
+    inspect = subs.add_parser(
+        "scan", help="review changes to Python assertions without running project code"
+    )
+    inspect.add_argument(
+        "--format", choices=("text", "json", "markdown"), default="text"
     )
     check = subs.add_parser(
         "compare", help="execute tests from two trusted Git commits"
@@ -29,16 +38,17 @@ def parser():
         sub.add_argument(
             "--out", type=Path, help="write HTML, JSON and Markdown to a NEW directory"
         )
-    check.add_argument("base", help="base Git revision")
-    check.add_argument("head", help="head Git revision")
-    check.add_argument(
-        "--repo", type=Path, default=Path.cwd(), help="path to Git repository"
-    )
-    check.add_argument(
-        "--tests",
-        default="tests",
-        help="tracked test directory relative to repository root",
-    )
+    for sub in (inspect, check):
+        sub.add_argument("base", help="base Git revision")
+        sub.add_argument("head", help="head Git revision")
+        sub.add_argument(
+            "--repo", type=Path, default=Path.cwd(), help="path to Git repository"
+        )
+        sub.add_argument(
+            "--tests",
+            default="tests",
+            help="tracked test directory relative to repository root",
+        )
     check.add_argument("--runner", choices=("unittest", "pytest"), default="unittest")
     check.add_argument(
         "--pytest-file",
@@ -57,11 +67,18 @@ def parser():
 def main(argv=None):
     app = parser()
     args = app.parse_args(argv)
-    if args.out and (args.out.exists() or args.out.is_symlink()):
+    if getattr(args, "out", None) and (args.out.exists() or args.out.is_symlink()):
         app.error("--out must point to a new directory")
     try:
+        if args.action == "scan":
+            result = scan(args.repo, args.base, args.head, args.tests)
+            if args.format == "json":
+                print(json.dumps(result))
+            else:
+                print(scan_report(result, markdown=args.format == "markdown"), end="")
+            return result["exit"]
         if args.action == "demo":
-            result = demo()
+            result = demo(args.case)
         else:
             if not 1 <= args.repeat <= 10 or args.timeout < 1:
                 app.error("expected --repeat 1–10 and --timeout >= 1")
@@ -97,6 +114,8 @@ def main(argv=None):
         )
     if len(findings) > 15:
         print(f"  … {len(findings) - 15} more")
+    print("\nRuntime matrix · " + result["matrix"]["status"])
+    print("\n".join(source_lines(result, limit=15)))
     if args.out:
         print(f"\nReport: {args.out / 'index.html'}")
     if args.action == "demo":
